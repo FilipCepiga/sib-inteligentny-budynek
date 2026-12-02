@@ -7,3 +7,4 @@ web/node_modules
 web/node_modules.nosync/
 web/dist/
 web/tsconfig.tsbuildinfo
+.DS_Store
