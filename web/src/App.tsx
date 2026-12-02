@@ -81,6 +81,9 @@ export function App() {
   const [palette, setPalette] = useState(false)
   const [collapsedPref, setCollapsedPref] = useState(() => localStorage.getItem('sib.sidebar') === 'collapsed')
   const narrow = useMedia('(max-width: 1100px)')
+  const mobile = useMedia('(max-width: 700px)')
+  const [more, setMore] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const route = useHash()
   const online = useConnection()
   const theme = useTheme()
@@ -174,6 +177,9 @@ export function App() {
   }
 
   const items = NAV.filter((n) => n.roles.includes(user.role))
+  const TAB_PATHS = ['pulpit', 'konsola', 'historia']
+  const tabItems = items.filter((n) => TAB_PATHS.includes(n.path))
+  const moreItems = items.filter((n) => !TAB_PATHS.includes(n.path))
   const current = items.find((n) => n.path === route.path) ?? items[0]
   const tenant = user.role === 'NAJEMCA'
 
@@ -276,7 +282,65 @@ export function App() {
           </div>
         </div>
       </aside>
-      <main className="content">{view}</main>
+      <main className="content" onScroll={mobile ? (e) => setScrolled(e.currentTarget.scrollTop > 40) : undefined}>
+        <div className={`mobile-top ${scrolled ? 'on' : ''}`} aria-hidden>{current.label}</div>
+        {view}
+      </main>
+
+      {/* telefon: dolny pasek zakładek zamiast paska bocznego */}
+      <nav className="tabbar" aria-label="Nawigacja">
+        {tabItems.map((n) => (
+          <a key={n.path} href={`#/${n.path}`} className={n.path === current.path && !more ? 'on' : ''} onClick={() => setMore(false)}>
+            <span className="tabbar-icon">
+              <Icon name={n.icon} size={24} strokeWidth={1.7} />
+              {n.path === 'konsola' && alarmCount > 0 && <b className="side-badge">{alarmCount}</b>}
+            </span>
+            <span>{n.path === 'historia' ? 'Historia' : n.label}</span>
+          </a>
+        ))}
+        <button className={more || moreItems.some((n) => n.path === current.path) ? 'on' : ''} onClick={() => setMore(true)}>
+          <span className="tabbar-icon"><Icon name="more" size={24} strokeWidth={1.7} /></span>
+          <span>Więcej</span>
+        </button>
+      </nav>
+      {more && (
+        <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setMore(false)}>
+          <div className="modal more-sheet" role="dialog" aria-modal="true" aria-label="Więcej">
+            <div className="sheet-grabber" />
+            <div className="side-user">
+              <span className="avatar">{initials(user.fullName)}</span>
+              <div className="side-user-text">
+                <div className="user-name">{user.fullName}</div>
+                <div className="user-role">
+                  <span className={`conn ${online ? 'ok' : ''}`} />
+                  {ROLE_LABEL[user.role]} · {online ? 'online' : 'łączenie…'}
+                </div>
+              </div>
+            </div>
+            <div className="sheet-group">
+              <button className="sheet-row" onClick={() => { setMore(false); setPalette(true) }}>
+                <Icon name="search" /> <span>Szukaj</span>
+              </button>
+            </div>
+            <div className="sheet-group">
+              {moreItems.map((n) => (
+                <a key={n.path} href={`#/${n.path}`} className={`sheet-row ${n.path === current.path ? 'on' : ''}`} onClick={() => setMore(false)}>
+                  <Icon name={n.icon} /> <span>{n.label}</span>
+                  <Icon name="chevronRight" size={16} />
+                </a>
+              ))}
+            </div>
+            <div className="sheet-group">
+              <button className="sheet-row" onClick={theme.next}>
+                <Icon name={THEME_ICON[theme.pref]} /> <span>{THEME_LABEL[theme.pref]}</span>
+              </button>
+              <button className="sheet-row danger" onClick={() => { setMore(false); logout() }}>
+                <Icon name="logout" /> <span>Wyloguj</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {palette && <CommandPalette nav={items} staff={staff} onClose={() => setPalette(false)} />}
       <ToastHost />
     </div>

@@ -124,6 +124,7 @@ Wariant docker-compose nie był uruchamiany w tym środowisku. Zweryfikowany jes
 - **Motyw jasny, ciemny lub automatyczny** (wg ustawień systemu) – przełącznik na dole paska bocznego.
 - **Panel najemcy** w formie kafelków pomieszczeń, z kartą pomieszczenia (pierścień temperatury, przełączniki, suwaki).
 - **Instalacja na telefonie** – w Safari *Udostępnij → Do ekranu początkowego*, w Chrome *Zainstaluj aplikację*; aplikacja uruchamia się bez paska przeglądarki.
+- **Wersja na telefon** (ekrany do 700 px): dolny pasek zakładek *Pulpit · Konsola · Historia · Więcej*, duże tytuły, okna wysuwane od dołu, tabele jako listy kart, plan piętra przesuwany palcem, obsługa notcha / Dynamic Island i paska gestów. Na laptopie wygląd się nie zmienia.
 - Na ekranie logowania rozwijana lista *Konta demonstracyjne* loguje jednym kliknięciem.
 
 ## Konta demonstracyjne
