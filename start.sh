@@ -31,6 +31,12 @@ if [ ! -d web/dist ] || [ "${REBUILD:-0}" = "1" ]; then
     mkdir -p web/node_modules.nosync
     ln -sfn node_modules.nosync web/node_modules
     (cd web && npm install --no-audit --no-fund)
+    # npm 11 podmienia symlink na zwykły katalog – przenieś go z powrotem do .nosync
+    if [ -d web/node_modules ] && [ ! -L web/node_modules ]; then
+      rm -rf web/node_modules.nosync
+      mv web/node_modules web/node_modules.nosync
+      ln -sfn node_modules.nosync web/node_modules
+    fi
   fi
   (cd web && npm run build)
 fi
