@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Uruchomienie lokalne SIB: SQLite + wewnętrzna szyna + wbudowany symulator bramy.
 # Użycie: ./start.sh [port]   (domyślnie 8000)   ·   ./start.sh --reset  (odtworzenie danych demo)
+#         ./start.sh --lan     (dostęp z telefonu w tej samej sieci Wi-Fi)
 set -euo pipefail
 cd "$(dirname "$0")"
 PORT=8000
 RESET=0
+HOST=127.0.0.1
 for a in "$@"; do
   case "$a" in
     --reset) RESET=1 ;;
+    --lan) HOST=0.0.0.0 ;;
     *) PORT="$a" ;;
   esac
 done
@@ -35,4 +38,8 @@ fi
 cd backend
 [ "$RESET" = "1" ] && .venv/bin/python -m sib.seed --reset
 echo "SIB: http://localhost:$PORT   (API: http://localhost:$PORT/api/v1/docs)"
-exec .venv/bin/python -m uvicorn sib.main:app --host 127.0.0.1 --port "$PORT"
+if [ "$HOST" = "0.0.0.0" ]; then
+  IP=$( (ipconfig getifaddr en0 || ipconfig getifaddr en1 || hostname -I | awk '{print $1}') 2>/dev/null | head -1)
+  echo "Na telefonie (ta sama sieć Wi-Fi): http://${IP:-<adres-IP-komputera>}:$PORT"
+fi
+exec .venv/bin/python -m uvicorn sib.main:app --host "$HOST" --port "$PORT"

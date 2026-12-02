@@ -40,7 +40,17 @@ Opcje skryptu:
 ./start.sh 8080          # inny port (gdy 8000 jest zajęty)
 ./start.sh --reset       # usunięcie bazy i odtworzenie danych demonstracyjnych
 REBUILD=1 ./start.sh     # ponowne zbudowanie aplikacji webowej po zmianach w web/src
+./start.sh --lan         # dostęp z telefonu w tej samej sieci Wi-Fi
 ```
+
+### Na telefonie
+
+1. Telefon i komputer muszą być w tej samej sieci Wi-Fi (albo komputer na hotspocie telefonu).
+2. Na komputerze: `./start.sh --lan`. Skrypt wypisze adres, np. `http://192.168.1.23:8000`.
+3. Otwórz ten adres w przeglądarce telefonu. Jeśli macOS zapyta o połączenia przychodzące dla Pythona, kliknij *Zezwól*.
+4. Opcjonalnie: Safari → *Udostępnij* → *Do ekranu początkowego* (Android/Chrome: *Zainstaluj aplikację*). Aplikacja dostaje ikonę i otwiera się na pełnym ekranie.
+
+Na telefonie najlepiej wygląda panel najemcy, np. konto `najemca.l1` / `najemca123`.
 
 Dokumentacja API (Swagger) jest dostępna pod **http://localhost:8000/api/v1/docs**.
 
