@@ -1,0 +1,8 @@
+backend/.venv
+backend/.venv.nosync
+backend/data.nosync
+backend/.pytest_cache
+**/__pycache__
+web/node_modules
+web/node_modules.nosync
+web/dist

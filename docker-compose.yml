@@ -1,0 +1,49 @@
+# Wdrożenie docelowe wg rozdz. 4.2: PostgreSQL 16, broker Mosquitto, serwer FastAPI,
+# brama piętra (tu: symulator urządzeń po MQTT) i aplikacja webowa za nginx.
+# Uruchomienie: docker compose up --build  →  http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sib
+      POSTGRES_USER: sib
+      POSTGRES_PASSWORD: sib
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sib"]
+      interval: 3s
+      retries: 20
+
+  broker:
+    image: eclipse-mosquitto:2
+    volumes: ["./deploy/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    ports: ["1883:1883"]
+
+  server:
+    build: { context: ., dockerfile: deploy/server.Dockerfile }
+    environment:
+      SIB_DATABASE_URL: postgresql+psycopg://sib:sib@db:5432/sib
+      SIB_MQTT_HOST: broker
+      SIB_JWT_SECRET: ${SIB_JWT_SECRET:-zmien-mnie}
+      # SIB_NOTIFY_URL: https://bramka.example/   # dostawca powiadomień (POST /v1/messages)
+    volumes: [serverdata:/data]
+    depends_on:
+      db: { condition: service_healthy }
+      broker: { condition: service_started }
+
+  gateway:
+    build: { context: ., dockerfile: deploy/server.Dockerfile }
+    command: ["python", "-m", "sib.gateway"]
+    environment:
+      SIB_MQTT_HOST: broker
+      SIB_GATEWAY_ID: brama-k0
+    depends_on: [broker, server]
+
+  web:
+    build: { context: ., dockerfile: deploy/web.Dockerfile }
+    ports: ["8080:80"]
+    depends_on: [server]
+
+volumes:
+  pgdata:
+  serverdata:
