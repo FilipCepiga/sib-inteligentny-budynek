@@ -1,12 +1,16 @@
 // Aplikacja webowa SIB – jeden interfejs dla trzech ról (rozdz. 4.1): konsola operatora,
 // konfiguracja administratora, panel najemcy.
 import { useCallback, useEffect, useState } from 'react'
-import { get, post, setToken, setUnauthorizedHandler, getToken } from './api'
-import { ToastHost } from './components/ui'
-import { connectEvents, disconnectEvents, useConnection } from './events'
+import { get, getToken, post, setToken, setUnauthorizedHandler } from './api'
+import { CommandPalette } from './components/CommandPalette'
+import { Icon, Logo, type IconName } from './components/Icon'
+import { ToastHost, useDebounced } from './components/ui'
+import { connectEvents, disconnectEvents, useConnection, useEvents } from './events'
 import { ROLE_LABEL } from './format'
-import type { Building, Role, User } from './types'
+import { useMedia, useTheme } from './theme'
+import type { Alarm, Building, Role, User } from './types'
 import { Console } from './views/Console'
+import { Dashboard } from './views/Dashboard'
 import { History } from './views/History'
 import { Login } from './views/Login'
 import { Simulator } from './views/Simulator'
@@ -23,31 +27,48 @@ const IDLE_MS = 30 * 60 * 1000 // US-1
 interface NavItem {
   path: string
   label: string
+  icon: IconName
   roles: Role[]
-  group?: string
+  group: string
 }
+const STAFF: Role[] = ['OPERATOR', 'ADMINISTRATOR']
 const NAV: NavItem[] = [
-  { path: 'konsola', label: 'Konsola', roles: ['OPERATOR', 'ADMINISTRATOR'] },
-  { path: 'historia', label: 'Historia', roles: ['OPERATOR', 'ADMINISTRATOR'] },
-  { path: 'konfiguracja/plan', label: 'Plan budynku', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
-  { path: 'konfiguracja/urzadzenia', label: 'Urządzenia', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
-  { path: 'konfiguracja/harmonogramy', label: 'Harmonogramy', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
-  { path: 'konfiguracja/powiadamianie', label: 'Powiadamianie', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
-  { path: 'konfiguracja/konta', label: 'Konta', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
-  { path: 'konfiguracja/archiwum', label: 'Archiwum', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
-  { path: 'symulator', label: 'Symulator', roles: ['OPERATOR', 'ADMINISTRATOR'] },
-  { path: 'najemca', label: 'Moje pomieszczenia', roles: ['NAJEMCA'] },
+  { path: 'pulpit', label: 'Pulpit', icon: 'grid', roles: STAFF, group: 'Monitoring' },
+  { path: 'konsola', label: 'Konsola', icon: 'monitor', roles: STAFF, group: 'Monitoring' },
+  { path: 'historia', label: 'Historia zdarzeń', icon: 'clock', roles: STAFF, group: 'Monitoring' },
+  { path: 'konfiguracja/plan', label: 'Plan budynku', icon: 'map', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
+  { path: 'konfiguracja/urzadzenia', label: 'Urządzenia', icon: 'cpu', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
+  { path: 'konfiguracja/harmonogramy', label: 'Harmonogramy', icon: 'calendar', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
+  { path: 'konfiguracja/powiadamianie', label: 'Powiadamianie', icon: 'bell', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
+  { path: 'konfiguracja/konta', label: 'Konta', icon: 'users', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
+  { path: 'konfiguracja/archiwum', label: 'Archiwum', icon: 'archive', roles: ['ADMINISTRATOR'], group: 'Konfiguracja' },
+  { path: 'symulator', label: 'Symulator', icon: 'sliders', roles: STAFF, group: 'Demonstracja' },
+  { path: 'najemca', label: 'Moje pomieszczenia', icon: 'home', roles: ['NAJEMCA'], group: '' },
 ]
 
+/** Adres w części #: ścieżka ekranu i parametry (np. #/konsola?room=12). `nonce` rośnie przy każdej zmianie. */
 function useHash() {
-  const [h, setH] = useState(() => location.hash.replace(/^#\/?/, ''))
+  const read = () => location.hash.replace(/^#\/?/, '')
+  const [state, setState] = useState(() => ({ h: read(), nonce: 0 }))
   useEffect(() => {
-    const f = () => setH(location.hash.replace(/^#\/?/, ''))
+    const f = () => setState((s) => ({ h: read(), nonce: s.nonce + 1 }))
     window.addEventListener('hashchange', f)
     return () => window.removeEventListener('hashchange', f)
   }, [])
-  return h
+  const [path, query = ''] = state.h.split('?')
+  return { path, params: new URLSearchParams(query), nonce: state.nonce }
 }
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('')
+
+const THEME_LABEL = { auto: 'Motyw: automatyczny', light: 'Motyw: jasny', dark: 'Motyw: ciemny' }
+const THEME_ICON: Record<string, IconName> = { auto: 'auto', light: 'sun', dark: 'moon' }
 
 export function App() {
   const [user, setUser] = useState<User | null>(() => {
@@ -56,8 +77,14 @@ export function App() {
   })
   const [notice, setNotice] = useState<string | null>(null)
   const [building, setBuilding] = useState<Building | null>(null)
-  const hash = useHash()
+  const [alarmCount, setAlarmCount] = useState(0)
+  const [palette, setPalette] = useState(false)
+  const [collapsedPref, setCollapsedPref] = useState(() => localStorage.getItem('sib.sidebar') === 'collapsed')
+  const narrow = useMedia('(max-width: 1100px)')
+  const route = useHash()
   const online = useConnection()
+  const theme = useTheme()
+  const staff = !!user && user.role !== 'NAJEMCA'
 
   const logout = useCallback((msg?: string) => {
     if (getToken()) post('/auth/logout').catch(() => undefined)
@@ -93,6 +120,27 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.userId])
 
+  // licznik aktywnych alarmów przy pozycji „Konsola”
+  const loadAlarmCount = useCallback(() => {
+    if (staff) get<Alarm[]>('/alarms').then((a) => setAlarmCount(a.length)).catch(() => undefined)
+  }, [staff])
+  useEffect(() => loadAlarmCount(), [loadAlarmCount, user?.userId])
+  const reloadCount = useDebounced(loadAlarmCount, 400)
+  useEvents((m) => m.type.startsWith('alarm.') && reloadCount())
+
+  // ⌘K / Ctrl+K – szybkie wyszukiwanie
+  useEffect(() => {
+    if (!user) return
+    const k = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPalette((p) => !p)
+      }
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [user])
+
   // US-1: wylogowanie po 30 minutach bezczynności
   useEffect(() => {
     if (!user) return
@@ -117,7 +165,7 @@ export function App() {
             localStorage.setItem('sib.user', JSON.stringify(u))
             setNotice(null)
             setUser(u)
-            location.hash = u.role === 'NAJEMCA' ? '#/najemca' : u.role === 'ADMINISTRATOR' ? '#/konfiguracja/plan' : '#/konsola'
+            location.hash = u.role === 'NAJEMCA' ? '#/najemca' : u.role === 'ADMINISTRATOR' ? '#/pulpit' : '#/konsola'
           }}
         />
         <ToastHost />
@@ -126,12 +174,13 @@ export function App() {
   }
 
   const items = NAV.filter((n) => n.roles.includes(user.role))
-  const current = items.find((n) => n.path === hash) ?? items[0]
+  const current = items.find((n) => n.path === route.path) ?? items[0]
   const tenant = user.role === 'NAJEMCA'
 
   let view
   switch (current.path) {
-    case 'konsola': view = <Console role={user.role} />; break
+    case 'pulpit': view = <Dashboard role={user.role} />; break
+    case 'konsola': view = <Console role={user.role} focus={route.params} nonce={route.nonce} />; break
     case 'historia': view = <History role={user.role} />; break
     case 'symulator': view = <Simulator />; break
     case 'najemca': view = <TenantPanel user={user} />; break
@@ -143,36 +192,92 @@ export function App() {
     case 'konfiguracja/archiwum': view = <Archive />; break
   }
 
+  const themeButton = (
+    <button className="btn btn-ghost btn-sm" onClick={theme.next} title={THEME_LABEL[theme.pref]} aria-label={THEME_LABEL[theme.pref]}>
+      <Icon name={THEME_ICON[theme.pref]} size={16} />
+    </button>
+  )
+
+  if (tenant) {
+    return (
+      <div className="app app-tenant">
+        <header className="tenant-bar">
+          <Logo size={14} />
+          <span className="tenant-bar-name grow">Inteligentny Budynek</span>
+          <span className={`conn ${online ? 'ok' : ''}`} title={online ? 'Połączono' : 'Brak połączenia – ponawianie…'} />
+          {themeButton}
+          <button className="btn btn-ghost btn-sm" onClick={() => logout()}>Wyloguj</button>
+        </header>
+        <main className="content">{view}</main>
+        <ToastHost />
+      </div>
+    )
+  }
+
+  const collapsed = collapsedPref || narrow
   return (
-    <div className={`app ${tenant ? 'app-tenant' : ''}`}>
-      <header className="topbar">
-        <div className="brand">
-          <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden>
-            <path d="M8 25V12l8-5 8 5v13h-5v-7h-6v7z" fill="#fff" />
-          </svg>
-          <span className="brand-name">Inteligentny Budynek</span>
-          {building && !tenant && <span className="brand-building">{building.name}</span>}
+    <div className="app">
+      <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
+        <div className="side-brand">
+          <Logo />
+          <div className="side-brand-text">
+            <div className="side-brand-name">Inteligentny Budynek</div>
+            {building && <div className="side-brand-building" title={building.name}>{building.name}</div>}
+          </div>
+          {!narrow && (
+            <button
+              className="side-toggle"
+              onClick={() => {
+                setCollapsedPref(!collapsedPref)
+                localStorage.setItem('sib.sidebar', collapsedPref ? 'expanded' : 'collapsed')
+              }}
+              title={collapsed ? 'Rozwiń pasek boczny' : 'Zwiń pasek boczny'}
+              aria-label="Zwiń lub rozwiń pasek boczny"
+            >
+              <Icon name="sidebar" size={17} />
+            </button>
+          )}
         </div>
-        {!tenant && (
-          <nav className="nav">
-            {items.map((n, i) => (
-              <span key={n.path} className="nav-wrap">
-                {n.group && items[i - 1]?.group !== n.group && <span className="nav-group">{n.group}:</span>}
-                <a href={`#/${n.path}`} className={n.path === current.path ? 'on' : ''}>{n.label}</a>
-              </span>
-            ))}
-          </nav>
-        )}
-        <div className="user">
-          <span className={`conn ${online ? 'ok' : ''}`} title={online ? 'Kanał zdarzeń połączony' : 'Brak połączenia z kanałem zdarzeń – ponawianie…'} />
-          <span className="user-name">
-            {user.fullName}
-            <span className="user-role">{tenant && user.unit ? user.unit.number : ROLE_LABEL[user.role]}</span>
-          </span>
-          <button className="btn btn-sm btn-ghost" onClick={() => logout()}>Wyloguj</button>
+        <button className="side-search" onClick={() => setPalette(true)} title="Szukaj (⌘K)">
+          <Icon name="search" size={15} />
+          <span>Szukaj</span>
+          <span className="kbd">⌘K</span>
+        </button>
+        <nav>
+          {items.map((n, i) => (
+            <div key={n.path}>
+              {n.group && items[i - 1]?.group !== n.group && <div className="side-section">{n.group}</div>}
+              <a href={`#/${n.path}`} className={`side-link ${n.path === current.path ? 'on' : ''}`} title={n.label}>
+                <Icon name={n.icon} />
+                <span>{n.label}</span>
+                {n.path === 'konsola' && alarmCount > 0 && <b className="side-badge">{alarmCount}</b>}
+              </a>
+            </div>
+          ))}
+        </nav>
+        <div className="side-spacer" />
+        <div className="side-foot">
+          <div className="side-user" title={`${user.fullName} – ${ROLE_LABEL[user.role]}`}>
+            <span className="avatar">{initials(user.fullName)}</span>
+            <div className="side-user-text">
+              <div className="user-name">{user.fullName}</div>
+              <div className="user-role">
+                <span className={`conn ${online ? 'ok' : ''}`} />
+                {ROLE_LABEL[user.role]} · {online ? 'online' : 'łączenie…'}
+              </div>
+            </div>
+          </div>
+          <div className="side-actions">
+            {themeButton}
+            <button className="btn btn-ghost btn-sm" onClick={() => logout()} title="Wyloguj">
+              <Icon name="logout" size={16} />
+              <span>Wyloguj</span>
+            </button>
+          </div>
         </div>
-      </header>
+      </aside>
       <main className="content">{view}</main>
+      {palette && <CommandPalette nav={items} staff={staff} onClose={() => setPalette(false)} />}
       <ToastHost />
     </div>
   )

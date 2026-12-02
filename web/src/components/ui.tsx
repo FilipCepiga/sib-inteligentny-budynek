@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, serverNow } from '../api'
 import { fmtDuration, useTick } from '../format'
+import { Icon } from './Icon'
 
 // ---------------------------------------------------------------- ładowanie danych
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -104,7 +105,7 @@ export function Modal(props: {
         <div className={`modal-head ${props.tone === 'alarm' ? 'modal-head-alarm' : ''}`}>
           <div className="modal-title">{props.title}</div>
           <button className="icon-btn" onClick={props.onClose} aria-label="Zamknij">
-            ×
+            <Icon name="x" size={14} strokeWidth={2.4} />
           </button>
         </div>
         <div className="modal-body">{props.children}</div>
@@ -138,7 +139,12 @@ export function Field(props: { label: string; children: ReactNode; hint?: ReactN
 }
 
 export function Empty(props: { children: ReactNode }) {
-  return <div className="empty">{props.children}</div>
+  return (
+    <div className="empty">
+      <span className="empty-icon"><Icon name="search" size={22} /></span>
+      {props.children}
+    </div>
+  )
 }
 
 export function ErrorBox(props: { children: ReactNode }) {

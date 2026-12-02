@@ -1,7 +1,16 @@
 // Logowanie (US-1).
 import { FormEvent, useState } from 'react'
 import { ApiError, post } from '../api'
+import { Icon, Logo } from '../components/Icon'
 import type { User } from '../types'
+
+const DEMO: [string, string, string][] = [
+  ['Operator', 'a.kowalska', 'operator123'],
+  ['Operator', 'j.nowak', 'operator123'],
+  ['Administrator', 'admin', 'admin123'],
+  ['Najemca L1', 'najemca.l1', 'najemca123'],
+  ['Najemca L7', 'najemca.l7', 'najemca123'],
+]
 
 export function Login(props: { onLogin: (token: string, user: User) => void; notice?: string | null }) {
   const [login, setLogin] = useState('')
@@ -9,12 +18,12 @@ export function Login(props: { onLogin: (token: string, user: User) => void; not
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
+  async function submit(e?: FormEvent, creds?: { login: string; password: string }) {
+    e?.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      const r = await post<{ token: string; user: User }>('/auth/login', { login, password })
+      const r = await post<{ token: string; user: User }>('/auth/login', creds ?? { login, password })
       props.onLogin(r.token, r.user)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Nie udało się zalogować.')
@@ -27,10 +36,7 @@ export function Login(props: { onLogin: (token: string, user: User) => void; not
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
         <div className="login-brand">
-          <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden>
-            <rect width="32" height="32" rx="6" fill="#1F3F66" />
-            <path d="M8 25V12l8-5 8 5v13h-5v-7h-6v7z" fill="#fff" />
-          </svg>
+          <Logo size={30} />
           <div>
             <div className="login-title">Inteligentny Budynek</div>
             <div className="muted small">Monitorowanie i sterowanie instalacjami budynku</div>
@@ -47,19 +53,32 @@ export function Login(props: { onLogin: (token: string, user: User) => void; not
         </label>
         {error && <div className="error-box">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy || !login || !password}>
-          {busy ? 'Logowanie…' : 'Zaloguj'}
+          {busy ? 'Logowanie…' : 'Zaloguj się'}
         </button>
         <details className="demo-accounts">
           <summary>Konta demonstracyjne</summary>
-          <table>
-            <tbody>
-              <tr><td>Operator</td><td><code>a.kowalska</code> / <code>operator123</code></td></tr>
-              <tr><td>Operator</td><td><code>j.nowak</code> / <code>operator123</code></td></tr>
-              <tr><td>Administrator</td><td><code>admin</code> / <code>admin123</code></td></tr>
-              <tr><td>Najemca L7</td><td><code>najemca.l7</code> / <code>najemca123</code></td></tr>
-            </tbody>
-          </table>
-          <div className="muted small">Najemcy lokali L1–L8: <code>najemca.l1</code> … <code>najemca.l8</code></div>
+          <div className="demo-list">
+            {DEMO.map(([role, l, p]) => (
+              <button
+                type="button"
+                key={l}
+                disabled={busy}
+                onClick={() => {
+                  setLogin(l)
+                  setPassword(p)
+                  submit(undefined, { login: l, password: p })
+                }}
+              >
+                <span>
+                  <strong>{role}</strong> <span className="muted">· {l}</span>
+                </span>
+                <Icon name="arrowRight" size={15} />
+              </button>
+            ))}
+          </div>
+          <div className="muted small" style={{ textAlign: 'center' }}>
+            Hasła: <code>operator123</code>, <code>admin123</code>, <code>najemca123</code> · najemcy <code>najemca.l1</code>…<code>l8</code>
+          </div>
         </details>
       </form>
     </div>

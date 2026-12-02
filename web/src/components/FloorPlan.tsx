@@ -72,7 +72,7 @@ export function FloorPlan(props: {
       role="img"
       aria-label={`Plan kondygnacji ${floor.name}`}
     >
-      <rect x={0} y={0} width={width} height={height} fill="#fbfcfd" stroke="#c4ccd5" strokeWidth={0.06} />
+      <rect x={0} y={0} width={width} height={height} className="plan-paper" strokeWidth={0.06} rx={0.15} />
       {img && <image href={img} x={0} y={0} width={width} height={height} preserveAspectRatio="none" opacity={0.55} />}
       {floor.rooms.map((r) => {
         const [cx, cy] = centroid(r.polygon)

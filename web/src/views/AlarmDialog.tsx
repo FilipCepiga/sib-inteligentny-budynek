@@ -101,6 +101,7 @@ export function AlarmDialog(props: { alarmId: string; role: Role; onClose: () =>
           )
         }
       >
+        <AlarmSteps a={a} />
         <div className="alarm-grid">
           <div>
             <dl className="kv">
@@ -203,5 +204,38 @@ export function AlarmDialog(props: { alarmId: string; role: Role; onClose: () =>
         />
       )}
     </>
+  )
+}
+
+const STEPS = ['ZGŁOSZONY', 'POTWIERDZONY', 'PRZEKAZANY', 'ZAMKNIĘTY'] as const
+const STEP_LABEL = { ZGŁOSZONY: 'Zgłoszony', POTWIERDZONY: 'Potwierdzony', PRZEKAZANY: 'Przekazany służbom', ZAMKNIĘTY: 'Zamknięty' }
+
+/** Etapy cyklu życia alarmu (rozdz. 2.3): zgłoszony → potwierdzony → przekazany → zamknięty. */
+function AlarmSteps(props: { a: AlarmDetail }) {
+  const { a } = props
+  const idx = STEPS.indexOf(a.state as (typeof STEPS)[number])
+  const time: Record<string, string | null> = {
+    ZGŁOSZONY: a.detectedAt,
+    POTWIERDZONY: a.confirmedAt,
+    PRZEKAZANY: null,
+    ZAMKNIĘTY: a.closedAt,
+  }
+  return (
+    <div className="steps" aria-label="Etap obsługi alarmu">
+      {STEPS.map((s, i) => {
+        const skipped = s === 'POTWIERDZONY' && !a.confirmedAt && i < idx
+        const cls = a.state === 'ZGŁOSZONY' && i === 0 ? 'current' : i <= idx && !skipped ? 'done' : ''
+        return (
+          <div key={s} className={`step ${cls}`}>
+            <span className="step-bar" />
+            <span>
+              {STEP_LABEL[s]}
+              {time[s] && i <= idx && <span className="step-time"> · {fmtTime(time[s], true)}</span>}
+              {skipped && <span className="step-time"> · pominięty</span>}
+            </span>
+          </div>
+        )
+      })}
+    </div>
   )
 }

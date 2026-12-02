@@ -106,6 +106,16 @@ Zmienne środowiskowe serwera:
 
 Wariant docker-compose nie był uruchamiany w tym środowisku. Zweryfikowany jest tryb lokalny.
 
+## Interfejs
+
+- **Pulpit** – stan budynku w skrócie: aktywne alarmy z odliczaniem czasu reakcji, pomieszczenia w trybie ręcznym, urządzenia bez łączności, temperatury i stan kondygnacji.
+- **Pasek boczny** z ikonami; zwijany przyciskiem obok nazwy, na węższych ekranach zwija się sam. Licznik przy pozycji *Konsola* pokazuje liczbę aktywnych alarmów.
+- **Szybkie wyszukiwanie ⌘K / Ctrl+K** – przejście do ekranu, pomieszczenia, lokalu albo aktywnego alarmu.
+- **Motyw jasny, ciemny lub automatyczny** (wg ustawień systemu) – przełącznik na dole paska bocznego.
+- **Panel najemcy** w formie kafelków pomieszczeń, z kartą pomieszczenia (pierścień temperatury, przełączniki, suwaki).
+- **Instalacja na telefonie** – w Safari *Udostępnij → Do ekranu początkowego*, w Chrome *Zainstaluj aplikację*; aplikacja uruchamia się bez paska przeglądarki.
+- Na ekranie logowania rozwijana lista *Konta demonstracyjne* loguje jednym kliknięciem.
+
 ## Konta demonstracyjne
 
 | Login | Hasło | Rola | Co widzi po zalogowaniu |
@@ -127,7 +137,7 @@ Budynek referencyjny „Biurowiec Kraków – Centrum”:
 
 | UC | Ekran (web/src) | Endpointy (backend/sib/api) |
 |---|---|---|
-| UC-01 Wyświetl stan pomieszczeń | `views/Console.tsx`, `components/FloorPlan.tsx`, `views/RoomPanel.tsx` | `GET /floors/{id}`, `GET /rooms/{id}/state`, WS `reading.new`, `room.changed` |
+| UC-01 Wyświetl stan pomieszczeń | `views/Dashboard.tsx`, `views/Console.tsx`, `components/FloorPlan.tsx`, `views/RoomPanel.tsx` | `GET /floors/{id}`, `GET /rooms/{id}/state`, WS `reading.new`, `room.changed` |
 | UC-02 Steruj urządzeniem | `RoomPanel` → `DirectControl` | `POST /rooms/{id}/commands` (`ROOM_IN_AUTO_MODE` → `switchToManual`) |
 | UC-03 Potwierdź alarm | `views/AlarmDialog.tsx` | `POST /alarms/{id}/confirm` |
 | UC-04 Powiadom służby | `views/NotifyDialog.tsx` | `GET /alarms/{id}/recipients`, `POST /alarms/{id}/notifications` |

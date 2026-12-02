@@ -1,6 +1,7 @@
 // Panel pomieszczenia na konsoli (UC-01 kroki 6–7, scenariusz 6a) + UC-02 i UC-11 (scenariusz 1a).
 import { useEffect, useState } from 'react'
 import { ApiError, get, post } from '../api'
+import { Icon } from '../components/Icon'
 import { ModeControl } from '../components/ModeControl'
 import { Chip, Sparkline, stateTone, toast, toastError, useDebounced, useLoad } from '../components/ui'
 import { useEvents } from '../events'
@@ -47,7 +48,7 @@ export function RoomPanel(props: { roomId: number; role: Role; onOpenAlarm: (id:
             {s.floor.name} · {s.unit ? `${s.unit.number} ${s.unit.name}` : 'część wspólna'}
           </div>
         </div>
-        <button className="icon-btn" onClick={props.onClose} aria-label="Zamknij panel">×</button>
+        <button className="icon-btn" onClick={props.onClose} aria-label="Zamknij panel"><Icon name="x" size={14} strokeWidth={2.4} /></button>
       </div>
 
       <div className="chips">

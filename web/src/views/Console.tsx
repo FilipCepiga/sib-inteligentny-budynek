@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { get, qs, setServerTime } from '../api'
 import { FloorPlan } from '../components/FloorPlan'
+import { Icon } from '../components/Icon'
 import { Chip, Countdown, Empty, stateTone, useDebounced, useLoad } from '../components/ui'
 import { useEvents } from '../events'
 import { fmtTime, STATUS_LABEL, useTick } from '../format'
@@ -32,7 +33,7 @@ function beep() {
   }
 }
 
-export function Console(props: { role: Role }) {
+export function Console(props: { role: Role; focus?: URLSearchParams; nonce?: number }) {
   const building = useLoad(() => get<Building>('/building'), [])
   const [floorId, setFloorId] = useState<number | null>(null)
   const floor = useLoad(() => (floorId ? get<Floor>(`/floors/${floorId}`) : Promise.resolve(null)), [floorId])
@@ -51,6 +52,27 @@ export function Console(props: { role: Role }) {
       if (floorId === null && building.data.floors.length) setFloorId(building.data.floors[0].floorId)
     }
   }, [building.data, floorId])
+
+  // przejście z pulpitu lub wyszukiwarki ⌘K: #/konsola?room=…&floor=… albo ?alarm=…
+  const focusRoom = props.focus?.get('room')
+  const focusFloor = props.focus?.get('floor')
+  const focusAlarm = props.focus?.get('alarm')
+  useEffect(() => {
+    if (focusRoom) {
+      if (focusFloor) setFloorId(+focusFloor)
+      setRoomId(+focusRoom)
+    }
+    if (focusAlarm) setAlarmId(focusAlarm)
+  }, [focusRoom, focusFloor, focusAlarm, props.nonce])
+  useEffect(() => {
+    if (!focusAlarm || !alarms.data) return
+    const a = alarms.data.find((x) => x.alarmId === focusAlarm)
+    if (a?.roomId) {
+      if (a.floorId) setFloorId(a.floorId)
+      setRoomId(a.roomId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusAlarm, props.nonce, !!alarms.data])
 
   const reloadFloor = useDebounced(floor.reload, 400)
   const reloadAll = useDebounced(() => {
@@ -139,6 +161,7 @@ export function Console(props: { role: Role }) {
   return (
     <div className="console">
       <div className="console-toolbar">
+        <span className="console-title">Konsola</span>
         <div className="tabs" role="tablist">
           {floors.map((f) => (
             <button key={f.floorId} role="tab" aria-selected={f.floorId === floorId} className={f.floorId === floorId ? 'tab on' : 'tab'} onClick={() => setFloorId(f.floorId)}>
@@ -148,6 +171,7 @@ export function Console(props: { role: Role }) {
           ))}
         </div>
         <div className="search">
+          <Icon name="search" size={15} />
           <input placeholder="Szukaj pomieszczenia lub lokalu…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Wyszukaj pomieszczenie" />
           {results && (
             <div className="search-results">
@@ -172,7 +196,7 @@ export function Console(props: { role: Role }) {
           {floor.data ? (
             <FloorPlan floor={floor.data} selectedRoomId={roomId} onSelectRoom={(r) => setRoomId(r.roomId)} showDevices />
           ) : (
-            <Empty>{floor.error ?? 'Wczytywanie planu…'}</Empty>
+            floor.error ? <Empty>{floor.error}</Empty> : <div className="skeleton skeleton-plan" />
           )}
         </div>
         {roomId && <RoomPanel roomId={roomId} role={props.role} onClose={() => setRoomId(null)} onOpenAlarm={setAlarmId} />}
@@ -181,7 +205,7 @@ export function Console(props: { role: Role }) {
       <div className="alarm-list">
         <div className="alarm-list-head">
           <strong>Aktywne alarmy</strong>
-          <span className="muted small">{(alarms.data ?? []).length}</span>
+          <span className={`count-badge ${unconfirmed.length ? 'red' : ''}`}>{(alarms.data ?? []).length}</span>
           <span className="grow" />
           {unconfirmed.length > 0 && (
             <button className="btn btn-sm" onClick={() => setMutedUntil(Date.now() + 60000)} disabled={Date.now() < mutedUntil}>
@@ -190,7 +214,7 @@ export function Console(props: { role: Role }) {
           )}
         </div>
         {(alarms.data ?? []).length === 0 ? (
-          <div className="muted small pad">Brak aktywnych alarmów.</div>
+          <div className="muted small pad" style={{ padding: '14px 16px' }}>Brak aktywnych alarmów – wszystkie pomieszczenia w normie.</div>
         ) : (
           <table className="table compact alarms">
             <thead>
@@ -216,7 +240,7 @@ export function Console(props: { role: Role }) {
                   </td>
                   <td>{a.state === 'ZGŁOSZONY' ? <Countdown deadline={a.reactionDeadline} /> : <span className="muted small">{a.autoNotified ? 'powiadomiono automatycznie' : '—'}</span>}</td>
                   <td>
-                    <button className="btn btn-sm">Otwórz</button>
+                    <button className="btn btn-sm">Otwórz <Icon name="chevronRight" size={14} /></button>
                   </td>
                 </tr>
               ))}
